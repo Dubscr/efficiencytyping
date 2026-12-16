@@ -22,22 +22,23 @@ on a standard US QWERTY keyboard and can use your webcam to check whether you ac
 | Key | Action |
 | --- | --- |
 | `tab` | Restart with new words |
-| `esc` | Reset (also cancels calibration) |
+| `esc` | Reset (in the setup window: go back a step / close) |
 | `ctrl` + `backspace` | Delete the current word |
 
 ## Using the camera
 
-1. Click **camera** in the toolbar and allow camera access.
-2. The first time, you'll be asked to **calibrate**: type two short sentences slowly with the correct
-   fingers. From that the app learns where each key is in the camera image, how much delay your camera
-   has, and which hand is which.
-3. Check that the key grid drawn over the video lines up with your real keyboard, then start typing.
+1. Click **check my fingers** and allow camera access.
+2. A setup window opens. Position the camera until it shows both hands are visible, then click
+   **Start calibration** and type the sentence shown, slowly, with the correct fingers. From that the app
+   learns where each key is in the camera image, how much delay your camera has, and which hand is which.
+3. Check that the key outlines drawn on the video sit on your real keys, then click **Start typing**.
+   Next time you can reuse the saved calibration.
 
 Tips:
 
 - The camera has to see your fingertips on the keys. A webcam angled down at the keyboard works best;
   with a laptop webcam, tilt the screen back. Good lighting helps.
-- If you move the camera or keyboard, click **recalibrate**. Small drift is corrected automatically
+- If you move the camera or keyboard, click **Recalibrate**. Small drift is corrected automatically
   while you type.
 - When it can't clearly tell which finger was used, it says so instead of guessing.
 

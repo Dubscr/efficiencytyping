@@ -6,17 +6,21 @@ const store = {
   set(k, v) { localStorage.setItem(k, JSON.stringify(v)); },
 };
 
-const settings = Object.assign({ dur: 60, numbers: false, punct: false, keyboard: true, camera: false },
+const settings = Object.assign({ dur: 60, numbers: false, punct: false, keyboard: true },
   store.get('et-settings', {}));
+let cameraOn = false;
 
 let S; // test state
+
+function escapeHtml(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+const keyLabel = (ch) => ch === ' ' ? 'space' : ch === 'Backspace' ? 'backspace' : ch;
+const fingerPill = (f) => `<span class="pill f-${f === 'th' ? 'lt' : f}">${FINGER_NAMES[f]}</span>`;
 
 // ---------- word generation ----------
 function rand(n) { return Math.floor(Math.random() * n); }
 
-function makeWords(n, sentenceState) {
+function makeWords(n, st) {
   const out = [];
-  const st = sentenceState || { newSentence: true };
   for (let i = 0; i < n; i++) {
     let w = WORDS[rand(WORDS.length)];
     if (settings.numbers && Math.random() < 0.15) w = String(rand(Math.random() < 0.5 ? 100 : 10000));
@@ -37,33 +41,25 @@ function makeWords(n, sentenceState) {
     }
     out.push(w);
   }
-  S && (S.sentence = st);
   return out;
 }
 
 // ---------- test lifecycle ----------
-const CALIB_TEXT = 'the quick brown fox jumps over the lazy dog pack my box with five dozen liquor jugs';
-
-function reset(calib = false) {
+function reset() {
   clearInterval(S && S.interval);
-  if (!calib && Cam.calibSamples) Cam.cancelCalibration();
   S = {
-    calib,
     words: [], typed: [''], idx: 0, started: false, ended: false, startTime: 0, interval: 0,
     keystrokes: 0, correctKeys: 0, keyMisses: {}, fingerStats: {}, camChecks: [], shift: 0,
     sentence: { newSentence: true },
   };
-  S.words = calib ? CALIB_TEXT.split(' ') : makeWords(120, S.sentence);
+  S.words = makeWords(120, S.sentence);
   $('resultsView').hidden = true;
   $('testView').hidden = false;
-  $('historyView').hidden = true;
   $('focusHint').style.opacity = 1;
-  $('focusHint').textContent = calib
-    ? 'calibrating: type this slowly with the correct fingers · keep hands in view · esc to cancel'
-    : 'start typing to begin';
-  $('wordsWrap').classList.toggle('calib', calib);
-  $('timer').textContent = calib ? 'calibration' : settings.dur;
-  $('liveWpm').textContent = '';
+  $('timer').textContent = settings.dur;
+  $('liveWpm').textContent = '0';
+  $('liveAcc').textContent = '100';
+  $('progress').style.width = '0';
   renderWords();
   updateGuide();
   updateCamInfo();
@@ -72,7 +68,6 @@ function reset(calib = false) {
 function startTest() {
   S.started = true;
   S.startTime = performance.now();
-  if (S.calib) return;
   $('focusHint').style.opacity = 0;
   S.interval = setInterval(tick, 100);
 }
@@ -81,7 +76,12 @@ function tick() {
   const elapsed = (performance.now() - S.startTime) / 1000;
   const left = Math.max(0, settings.dur - elapsed);
   $('timer').textContent = Math.ceil(left);
-  if (elapsed > 1) $('liveWpm').textContent = Math.round(calcStats(elapsed).wpm) + ' wpm';
+  $('progress').style.width = Math.min(100, (elapsed / settings.dur) * 100) + '%';
+  if (elapsed > 1) {
+    const st = calcStats(elapsed);
+    $('liveWpm').textContent = Math.round(st.wpm);
+    $('liveAcc').textContent = Math.round(st.acc);
+  }
   if (left <= 0) endTest();
 }
 
@@ -95,8 +95,7 @@ function calcStats(elapsedSec) {
     wpm: correctChars / 5 / min,
     raw: S.keystrokes / 5 / min,
     cpm: correctChars / min,
-    acc: S.keystrokes ? (S.correctKeys / S.keystrokes) * 100 : 0,
-    correctChars,
+    acc: S.keystrokes ? (S.correctKeys / S.keystrokes) * 100 : 100,
   };
 }
 
@@ -114,10 +113,9 @@ function endTest() {
   $('rRaw').textContent = Math.round(st.raw);
   $('rFinger').textContent = fingerAcc === null ? '—' : Math.round(fingerAcc) + '%';
   $('rFinger').title = fingerAcc === null ? 'turn on the camera to check finger usage' : `${camOk}/${checked.length} keys pressed with the right finger`;
-  const mode = [settings.dur + 's', settings.numbers && 'numbers', settings.punct && 'punctuation'].filter(Boolean).join(' · ');
-  $('rSub').textContent = `${mode} · ${S.correctKeys}/${S.keystrokes} keystrokes correct`;
+  const mode = [settings.dur + ' seconds', settings.numbers && 'numbers', settings.punct && 'punctuation'].filter(Boolean).join(' · ');
+  $('rSub').textContent = `${mode} · ${S.correctKeys} of ${S.keystrokes} keystrokes correct`;
 
-  // personal best
   const hist = store.get('et-history', []);
   const prevBest = Math.max(0, ...hist.filter(h => h.dur === settings.dur).map(h => h.wpm));
   $('rBest').hidden = !(st.wpm > prevBest && hist.some(h => h.dur === settings.dur));
@@ -137,8 +135,7 @@ function endTest() {
 function renderFingerReport() {
   const camOn = S.camChecks.length > 0;
   let html = `<tr><th>finger</th><th>keys</th><th>typo rate</th>${camOn ? '<th>right finger</th><th>usually used instead</th>' : ''}</tr>`;
-  const order = ['lp', 'lr', 'lm', 'li', 'th', 'ri', 'rm', 'rr', 'rp'];
-  for (const f of order) {
+  for (const f of ['lp', 'lr', 'lm', 'li', 'th', 'ri', 'rm', 'rr', 'rp']) {
     const fs = S.fingerStats[f] || { total: 0, miss: 0 };
     const checks = S.camChecks.filter(c => c.expected === f && c.status === 'ok');
     if (!fs.total && !checks.length) continue;
@@ -159,12 +156,10 @@ function renderFingerReport() {
   $('fingerTable').innerHTML = html;
   const missed = Object.entries(S.keyMisses).sort((a, b) => b[1] - a[1]).slice(0, 6);
   $('missedKeys').innerHTML = missed.length
-    ? 'most missed keys: ' + missed.map(([k, n]) => `<kbd>${escapeHtml(k === ' ' ? 'space' : k)}</kbd>×${n}`).join(' ')
-    : 'no missed keys — nice.';
-  if (!camOn) $('missedKeys').innerHTML += '<br>turn on <b>camera</b> to check whether you use the right finger for each key.';
+    ? 'Most missed keys: ' + missed.map(([k, n]) => `<kbd>${escapeHtml(keyLabel(k))}</kbd> ×${n}`).join('&nbsp; ')
+    : 'No missed keys. Nice.';
+  if (!camOn) $('missedKeys').innerHTML += '<br><span class="muted">Turn on <b>check my fingers</b> to see whether you use the right finger for each key.</span>';
 }
-
-function escapeHtml(s) { return s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 
 // ---------- rendering words ----------
 function renderWords() {
@@ -186,10 +181,9 @@ function updateWord(i, el = wordEl(i)) {
   if (!el) return;
   const w = S.words[i], t = S.typed[i] || '';
   let html = '';
-  const len = Math.max(w.length, t.length);
-  for (let j = 0; j < len; j++) {
+  for (let j = 0; j < Math.max(w.length, t.length); j++) {
     let cls = '';
-    let ch = j < w.length ? w[j] : t[j];
+    const ch = j < w.length ? w[j] : t[j];
     if (j < t.length) cls = j >= w.length ? 'extra' : (t[j] === w[j] ? 'ok' : 'bad');
     if (i === S.idx && j === t.length) cls += ' cur';
     html += `<span class="${cls}">${escapeHtml(ch)}</span>`;
@@ -202,15 +196,12 @@ function updateWord(i, el = wordEl(i)) {
 function scrollWords() {
   const el = wordEl(S.idx);
   if (!el) return;
-  const lh = el.offsetHeight + 0; // one line
-  const top = el.offsetTop;
-  if (top - S.shift > lh * 1.5) S.shift = top - lh;
-  else if (top < S.shift) S.shift = top;
-  $('words').style.transform = `translateY(${-S.shift}px)`;
+  // Keep the current line second from the top, so one finished line stays visible above it.
+  const shift = Math.max(0, el.offsetTop - el.offsetHeight);
+  $('words').style.transform = `translateY(${-shift}px)`;
 }
 
 function ensureWords() {
-  if (S.calib) return;
   if (S.words.length - S.idx < 40) {
     const more = makeWords(60, S.sentence);
     const start = S.words.length;
@@ -233,10 +224,11 @@ function nextExpected() {
 }
 
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Tab') { e.preventDefault(); reset(S && S.calib); return; }
+  if ($('calibModal').open) { handleModalKey(e); return; }
+  if (e.key === 'Tab') { e.preventDefault(); reset(); return; }
   if (e.key === 'Escape') { reset(); return; }
   if (e.ctrlKey && e.key !== 'Backspace' || e.metaKey || e.altKey) return;
-  if (!$('historyView').hidden) $('historyView').hidden = true;
+  if (!$('historyView').hidden && e.key.length === 1) $('historyView').hidden = true;
   if (S.ended) return;
   if (document.activeElement && document.activeElement.tagName === 'BUTTON') document.activeElement.blur();
 
@@ -258,7 +250,7 @@ document.addEventListener('keydown', (e) => {
     }
     updateWord(S.idx);
     scrollWords();
-    flashKey('Backspace', true);
+    flashKey('Backspace');
     camCheck('Backspace', t0);
     updateGuide();
     return;
@@ -272,13 +264,10 @@ document.addEventListener('keydown', (e) => {
   const w = S.words[S.idx];
   const typed = S.typed[S.idx];
   const expected = typed.length < w.length ? w[typed.length] : ' ';
-  const fExp = fingerFor(expected) || 'th';
 
   if (ch === ' ') {
     if (typed === '') return;
-    if (S.calib && S.idx === S.words.length - 1) { finishCalibration(); return; }
-    const ok = typed === w;
-    countKey(ok, ' ', 'th');
+    countKey(typed === w, ' ', 'th');
     S.idx++;
     S.typed.push('');
     updateWord(S.idx - 1);
@@ -287,16 +276,14 @@ document.addEventListener('keydown', (e) => {
     scrollWords();
   } else {
     if (typed.length >= w.length + 10) return;
-    const ok = ch === expected;
-    countKey(ok, typed.length < w.length ? expected : ' ', fExp);
+    countKey(ch === expected, expected, fingerFor(expected) || 'th');
     S.typed[S.idx] = typed + ch;
     updateWord(S.idx);
     scrollWords();
   }
-  flashKey(CHAR_MAP[ch] ? CHAR_MAP[ch].id : null, true);
+  flashKey(CHAR_MAP[ch] ? CHAR_MAP[ch].id : null);
   camCheck(ch, t0);
   updateGuide();
-  if (S.calib && S.idx === S.words.length - 1 && S.typed[S.idx].length >= S.words[S.idx].length) finishCalibration();
 });
 
 function countKey(ok, expectedChar, finger) {
@@ -307,10 +294,9 @@ function countKey(ok, expectedChar, finger) {
   else { fs.miss++; S.keyMisses[expectedChar] = (S.keyMisses[expectedChar] || 0) + 1; }
 }
 
-// ---------- camera checking ----------
+// ---------- camera checking during the test ----------
 function camCheck(ch, t) {
-  if (!Cam.ready) return;
-  if (S.calib) { Cam.calibSample(ch, t); return; }
+  if (!cameraOn || !Cam.ready || !Cam.calib) return;
   const expected = fingerFor(ch);
   if (!expected) return;
   const inTest = S.started && !S.ended;
@@ -323,12 +309,12 @@ function camCheck(ch, t) {
 }
 
 function showCamResult(r) {
-  const key = r.key === ' ' ? 'space' : r.key === 'Backspace' ? 'backspace' : r.key;
+  const key = `<kbd>${escapeHtml(keyLabel(r.key))}</kbd>`;
   let msg;
-  if (r.status === 'nohands') msg = `<span class="muted">no hands visible</span>`;
-  else if (r.status === 'unsure') msg = `<kbd>${escapeHtml(key)}</kbd> <span class="muted">couldn't tell which finger</span>`;
-  else if (r.ok) msg = `<kbd>${escapeHtml(key)}</kbd> <span class="good">✓ ${FINGER_NAMES[r.detected]}</span>`;
-  else msg = `<kbd>${escapeHtml(key)}</kbd> <span class="bad">✗ used ${FINGER_NAMES[r.detected]}</span> — should be ${FINGER_NAMES[r.expected]}`;
+  if (r.status === 'nohands') msg = `<span class="muted">No hands in view</span>`;
+  else if (r.status === 'unsure') msg = `${key} <span class="muted">couldn't tell which finger</span>`;
+  else if (r.ok) msg = `${key} <span class="tag good">✓ ${FINGER_NAMES[r.detected]}</span>`;
+  else msg = `${key} <span class="tag bad">✗ ${FINGER_NAMES[r.detected]}</span> <span class="muted">use ${FINGER_NAMES[r.expected]}</span>`;
   $('camLast').innerHTML = msg;
   if (r.status === 'ok') {
     Cam.showFlash(r.detected, r.ok);
@@ -341,67 +327,173 @@ function updateCamInfo() {
   if (!S) return;
   const checked = S.camChecks.filter(c => c.status === 'ok');
   const ok = checked.filter(c => c.ok).length;
+  const fit = Cam.calib ? `calibrated, ±${Cam.calib.err.toFixed(2)} keys` : '';
   $('camAcc').textContent = checked.length
-    ? `right finger ${Math.round((ok / checked.length) * 100)}% · ${checked.length} keys checked`
-    : 'keep both hands in view of the camera';
+    ? `Right finger ${Math.round((ok / checked.length) * 100)}% of ${checked.length} keys · ${fit}`
+    : `Keep both hands in view · ${fit}`;
 }
-
-async function setCamera(on) {
-  settings.camera = on;
-  saveSettings();
-  $('cameraBtn').classList.toggle('active', on);
-  $('camBox').hidden = !on;
-  $('camInfo').hidden = !on;
-  if (on) {
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      Cam.onStatus('camera needs https or localhost — see README', true);
-      return;
-    }
-    await Cam.start($('video'), $('overlay'));
-    // Finger detection is far more accurate once calibrated, so start that right away the first time.
-    if (Cam.ready && !Cam.calib && S && !S.started && !S.calib) startCalibration();
-  } else {
-    Cam.stop();
-  }
-}
-
-// ---------- calibration ----------
-function startCalibration() {
-  if (!Cam.ready) { $('calibStatus').textContent = 'turn the camera on and wait for it to load first'; return; }
-  reset(true);
-  Cam.startCalibration();
-  $('calibStatus').textContent = 'calibrating…';
-}
-
-function finishCalibration() {
-  if (S.ended) return;
-  S.ended = true;
-  setExpectedFinger(null);
-  $('focusHint').textContent = 'processing…';
-  setTimeout(() => {
-    const r = Cam.finishCalibration();
-    reset();
-    updateCalibStatus(r.msg, !r.ok);
-  }, 500); // let the last keypresses be measured
-}
-
-function updateCalibStatus(msg, isError) {
-  const el = $('calibStatus');
-  el.classList.toggle('bad', !!isError);
-  el.textContent = msg || (Cam.calib
-    ? `calibrated · fit ±${Cam.calib.err.toFixed(2)} keys`
-    : 'not calibrated — click calibrate for accurate finger detection');
-  $('calibBtn').textContent = Cam.calib ? 'recalibrate' : 'calibrate';
-  // Once calibrated, hands are placed by keyboard position, so manual swapping isn't needed.
-  $('swapBtn').hidden = !!Cam.calib;
-}
-Cam.onCalibChange = () => updateCalibStatus();
+Cam.onCalibChange = () => updateCamInfo();
 
 Cam.onStatus = (msg, isError) => {
   $('camMsg').hidden = !msg;
   $('camMsg').textContent = msg || '';
   $('camMsg').classList.toggle('err', !!isError);
 };
+
+// ---------- camera setup + calibration modal ----------
+const CALIB_TEXT = 'the quick brown fox jumps over the lazy dog pack my box with five dozen liquor jugs';
+const modal = $('calibModal');
+let setup = { step: 1, done: false, wasOn: false, pos: 0, handTimer: 0, finishing: false };
+
+function moveCam(slotId) {
+  $(slotId).appendChild($('camBox'));
+  const v = $('video');
+  if (v.srcObject) v.play().catch(() => {});
+}
+
+async function openCamSetup() {
+  setup = { step: 1, done: false, wasOn: cameraOn, pos: 0, handTimer: 0, finishing: false };
+  moveCam('modalSlot');
+  $('camPanel').hidden = true;
+  $('useSavedBtn').hidden = !Cam.calib;
+  goStep(1);
+  modal.showModal();
+  $('startCalBtn').focus();
+  setup.handTimer = setInterval(updateHandCheck, 250);
+  if (!Cam.enabled) {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      Cam.onStatus('The camera needs an https:// or localhost address.', true);
+      return;
+    }
+    await Cam.start($('video'), $('overlay'));
+  }
+  updateHandCheck();
+}
+
+function goStep(n) {
+  setup.step = n;
+  document.querySelectorAll('.modal .step').forEach(el => { el.hidden = +el.dataset.step !== n; });
+  document.querySelectorAll('#steps li').forEach(li => {
+    li.classList.toggle('active', +li.dataset.step === n);
+    li.classList.toggle('done', +li.dataset.step < n);
+  });
+  Cam.nextKey = null;
+}
+
+function updateHandCheck() {
+  const last = Cam.frames[Cam.frames.length - 1];
+  const n = last && performance.now() - last.t < 600 ? last.hands.length : 0;
+  const li = $('chkHands');
+  li.classList.toggle('ok', n === 2);
+  li.classList.toggle('warn', n === 1);
+  $('chkHandsText').textContent = !Cam.ready ? 'Both hands visible on the keyboard'
+    : n === 2 ? 'Both hands visible ✓' : n === 1 ? 'Only one hand visible' : 'No hands visible yet';
+  $('startCalBtn').disabled = !Cam.ready;
+}
+
+function startCalibrationStep() {
+  if (!Cam.ready) return;
+  goStep(2);
+  setup.pos = 0;
+  setup.finishing = false;
+  Cam.startCalibration();
+  renderCalibText();
+}
+
+function renderCalibText() {
+  const p = setup.pos;
+  $('calibText').innerHTML = [...CALIB_TEXT].map((c, i) =>
+    `<span class="${i < p ? 'ok' : i === p ? 'cur' : ''}">${c === ' ' ? '&nbsp;' : escapeHtml(c)}</span>`).join('').replace(/&nbsp;<\/span>/g, ' </span>');
+  if (p >= CALIB_TEXT.length) { $('calibHint').textContent = 'Working it out…'; Cam.nextKey = null; return; }
+  const ch = CALIB_TEXT[p];
+  const f = fingerFor(ch);
+  $('calibHint').innerHTML = `next <kbd>${keyLabel(ch)}</kbd> with ${fingerPill(f)} &nbsp;·&nbsp; ${p} / ${CALIB_TEXT.length}`;
+  Cam.nextKey = keyIdFor(ch);
+  setExpectedFinger({ keys: keysFor(ch), label: keyLabel(ch) });
+}
+
+function handleModalKey(e) {
+  if (e.key === 'Escape') return; // handled by the dialog's cancel event
+  if (setup.step !== 2) {
+    if (e.key === 'Enter' && document.activeElement.tagName !== 'BUTTON') {
+      e.preventDefault();
+      (setup.step === 1 ? $('startCalBtn') : $('doneBtn')).click();
+    }
+    return;
+  }
+  if (e.key === 'Tab' || e.key === ' ' || e.key.length === 1) e.preventDefault();
+  if (e.key.length !== 1 || setup.finishing || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key !== CALIB_TEXT[setup.pos]) {
+    const el = $('calibText');
+    el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
+    return;
+  }
+  Cam.calibSample(e.key, e.timeStamp || performance.now());
+  flashKey(CHAR_MAP[e.key] && CHAR_MAP[e.key].id);
+  setup.pos++;
+  renderCalibText();
+  if (setup.pos >= CALIB_TEXT.length) {
+    setup.finishing = true;
+    setTimeout(finishCalibrationStep, 500); // let the last keypresses be measured
+  }
+}
+
+function finishCalibrationStep() {
+  const r = Cam.finishCalibration();
+  goStep(3);
+  const box = $('calibResult');
+  box.className = 'calib-result ' + (r.ok ? 'ok' : 'fail');
+  box.innerHTML = r.ok
+    ? `<span class="badge">✓</span><div>Calibrated<small>${escapeHtml(r.msg.replace(/^calibrated\s*/, ''))}</small></div>`
+    : `<span class="badge">!</span><div>Didn't work<small>${escapeHtml(r.msg.replace(/^calibration failed\s*—\s*/, ''))}</small></div>`;
+  $('calibResultHelp').hidden = !r.ok;
+  $('doneBtn').disabled = !r.ok;
+  if (r.ok) setup.done = true;
+  (r.ok ? $('doneBtn') : $('redoBtn')).focus();
+  updateGuide();
+}
+
+function finishSetup() {
+  setup.done = true;
+  modal.close();
+}
+
+function setCameraUi(on) {
+  cameraOn = on;
+  $('cameraBtn').classList.toggle('active', on);
+  $('cameraLabel').textContent = on ? 'checking fingers' : 'check my fingers';
+  $('camPanel').hidden = !on;
+  $('guideRow').classList.toggle('with-cam', on);
+  if (on) moveCam('panelSlot');
+}
+
+function cameraOff() {
+  Cam.stop();
+  setCameraUi(false);
+}
+
+modal.addEventListener('cancel', (e) => {
+  // Esc during typing goes back a step instead of closing.
+  if (setup.step === 2) { e.preventDefault(); Cam.cancelCalibration(); goStep(1); updateGuide(); }
+});
+modal.addEventListener('close', () => {
+  clearInterval(setup.handTimer);
+  Cam.cancelCalibration();
+  Cam.nextKey = null;
+  if (setup.done || (setup.wasOn && Cam.calib)) { setCameraUi(true); reset(); }
+  else cameraOff();
+  updateGuide();
+});
+
+$('startCalBtn').onclick = startCalibrationStep;
+$('useSavedBtn').onclick = finishSetup;
+$('calBackBtn').onclick = () => { Cam.cancelCalibration(); goStep(1); updateGuide(); };
+$('redoBtn').onclick = startCalibrationStep;
+$('doneBtn').onclick = finishSetup;
+$('modalClose').onclick = () => modal.close();
+$('recalBtn').onclick = openCamSetup;
+$('camOffBtn').onclick = cameraOff;
+$('cameraBtn').onclick = () => (cameraOn ? cameraOff() : openCamSetup());
 
 // ---------- finger guide (keyboard + hands) ----------
 function buildKeyboard() {
@@ -416,23 +508,20 @@ function buildKeyboard() {
       if (k.spacer) { el.className = 'key spacer'; r.appendChild(el); return; }
       el.className = `key f-${k.f === 'th' ? 'lt' : k.f}`;
       el.id = 'key-' + k.id;
-      el.dataset.finger = k.f;
       el.title = FINGER_NAMES[k.f];
       if (k.base) {
-        const isLetter = /[a-z]/.test(k.base);
-        el.innerHTML = isLetter ? `<span>${k.base.toUpperCase()}</span>`
+        el.innerHTML = /[a-z]/.test(k.base) ? `<span>${k.base.toUpperCase()}</span>`
           : `<span class="sh">${escapeHtml(k.shift)}</span><span>${escapeHtml(k.base)}</span>`;
         if (k.base === 'f' || k.base === 'j') el.classList.add('home');
       } else {
         el.innerHTML = `<span class="mod">${k.label}</span>`;
-        el.classList.add('modkey');
       }
       r.appendChild(el);
     });
     kb.appendChild(r);
   });
 
-  const legend = [['lp', 'pinky'], ['lr', 'ring'], ['lm', 'middle'], ['li', 'left index'], ['ri', 'right index'], ['lt', 'thumbs']];
+  const legend = [['lp', 'pinkies'], ['lr', 'ring'], ['lm', 'middle'], ['li', 'left index'], ['ri', 'right index'], ['lt', 'thumbs']];
   $('legend').innerHTML = legend.map(([f, n]) => `<span><i class="chip" style="background:var(--f-${f})"></i>${n}</span>`).join('');
 }
 
@@ -452,7 +541,6 @@ function buildHands() {
     });
     s += `<rect class="finger f-${side}t" data-f="${side}t" x="139" y="100" width="27" height="70" rx="13.5" transform="rotate(32 152 168)"/>`;
     s += '</g>';
-    // labels (not mirrored so the text reads correctly)
     const lx = (x) => side === 'r' ? 200 - x - 13.5 : x + 13.5;
     fingers.forEach(f => { s += `<text x="${lx(f.x)}" y="${f.top + 20}">${f.label}</text>`; });
     return s;
@@ -461,35 +549,32 @@ function buildHands() {
   $('handR').innerHTML = svg('r');
 }
 
-let expectedFinger = null;
 function setExpectedFinger(info) {
   document.querySelectorAll('.key.next, .finger.next').forEach(el => el.classList.remove('next'));
-  Cam.nextKey = info ? info.keys[0].id : null;
-  if (!info) { $('nextFinger').textContent = ''; return; }
+  if (!modal.open) Cam.nextKey = info ? info.keys[0].id : null;
+  if (!info) { $('nextFinger').innerHTML = ''; return; }
   info.keys.forEach(k => {
     const el = $('key-' + k.id);
     if (el) el.classList.add('next');
     const fs = k.f === 'th' ? ['lt', 'rt'] : [k.f];
     fs.forEach(f => document.querySelectorAll(`.finger[data-f="${f}"]`).forEach(x => x.classList.add('next')));
   });
-  const main = info.keys[0];
-  let txt = `next: ${info.label} → ${FINGER_NAMES[main.f]}`;
-  if (info.keys[1]) txt += ` + ${FINGER_NAMES[info.keys[1].f]} on shift`;
-  $('nextFinger').textContent = txt;
+  let html = `<kbd>${escapeHtml(info.label)}</kbd> ${fingerPill(info.keys[0].f)}`;
+  if (info.keys[1]) html += ` <span class="muted">+ shift with</span> ${fingerPill(info.keys[1].f)}`;
+  $('nextFinger').innerHTML = html;
 }
 
 function updateGuide() {
+  if (modal.open && setup.step === 2) return; // calibration drives the guide
   if (!S || S.ended) return setExpectedFinger(null);
   const ch = nextExpected();
   const keys = keysFor(ch);
   if (!keys.length) return setExpectedFinger(null);
-  const label = ch === ' ' ? 'space' : ch === 'Backspace' ? 'backspace' : ch;
-  setExpectedFinger({ keys, label });
+  setExpectedFinger({ keys, label: keyLabel(ch) });
 }
 
-function flashKey(id, ok) {
-  if (!id) return;
-  const el = $('key-' + id);
+function flashKey(id) {
+  const el = id && $('key-' + id);
   if (!el) return;
   el.classList.remove('press');
   void el.offsetWidth;
@@ -510,11 +595,11 @@ function showHistory() {
   const hist = store.get('et-history', []);
   const best = {};
   hist.forEach(h => { best[h.dur] = Math.max(best[h.dur] || 0, h.wpm); });
-  let html = '<tr><th>date</th><th>mode</th><th>wpm</th><th>acc</th><th>raw</th><th>fingers</th></tr>';
-  if (!hist.length) html += '<tr><td colspan="6" class="muted">no tests yet</td></tr>';
+  let html = '<tr><th>date</th><th>mode</th><th>wpm</th><th>accuracy</th><th>raw</th><th>right finger</th></tr>';
+  if (!hist.length) html += '<tr><td colspan="6" class="muted">No tests yet.</td></tr>';
   hist.forEach(h => {
     const d = new Date(h.date);
-    const mode = [h.dur + 's', h.numbers && 'num', h.punct && 'punct'].filter(Boolean).join(' ');
+    const mode = [h.dur + 's', h.numbers && 'numbers', h.punct && 'punctuation'].filter(Boolean).join(' · ');
     html += `<tr><td>${d.toLocaleDateString()} ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</td>
       <td>${mode}</td><td class="${h.wpm === best[h.dur] ? 'pb' : ''}">${h.wpm}</td><td>${h.acc}%</td><td>${h.raw}</td>
       <td>${h.finger === null ? '—' : h.finger + '%'}</td></tr>`;
@@ -524,27 +609,23 @@ function showHistory() {
   $('historyView').scrollIntoView({ behavior: 'smooth' });
 }
 
-// ---------- toolbar ----------
+// ---------- controls ----------
 function saveSettings() { store.set('et-settings', settings); }
 
-function syncToolbar() {
+function syncControls() {
   document.querySelectorAll('#durations button').forEach(b => b.classList.toggle('active', +b.dataset.dur === settings.dur));
   $('numbersBtn').classList.toggle('active', settings.numbers);
   $('punctBtn').classList.toggle('active', settings.punct);
   $('keyboardBtn').classList.toggle('active', settings.keyboard);
-  $('guide').classList.toggle('nokb', !settings.keyboard);
-  $('swapBtn').classList.toggle('active', Cam.swap);
+  $('guideRow').classList.toggle('nokb', !settings.keyboard);
 }
 
 document.querySelectorAll('#durations button').forEach(b => b.addEventListener('click', () => {
-  settings.dur = +b.dataset.dur; saveSettings(); syncToolbar(); reset();
+  settings.dur = +b.dataset.dur; saveSettings(); syncControls(); reset();
 }));
-$('numbersBtn').onclick = () => { settings.numbers = !settings.numbers; saveSettings(); syncToolbar(); reset(); };
-$('punctBtn').onclick = () => { settings.punct = !settings.punct; saveSettings(); syncToolbar(); reset(); };
-$('keyboardBtn').onclick = () => { settings.keyboard = !settings.keyboard; saveSettings(); syncToolbar(); };
-$('cameraBtn').onclick = () => setCamera(!settings.camera);
-$('calibBtn').onclick = startCalibration;
-$('swapBtn').onclick = () => { Cam.swap = !Cam.swap; localStorage.setItem('et-swap', Cam.swap ? '1' : '0'); syncToolbar(); };
+$('numbersBtn').onclick = () => { settings.numbers = !settings.numbers; saveSettings(); syncControls(); reset(); };
+$('punctBtn').onclick = () => { settings.punct = !settings.punct; saveSettings(); syncControls(); reset(); };
+$('keyboardBtn').onclick = () => { settings.keyboard = !settings.keyboard; saveSettings(); syncControls(); };
 $('resetBtn').onclick = () => reset();
 $('againBtn').onclick = () => reset();
 $('historyBtn').onclick = () => ($('historyView').hidden ? showHistory() : ($('historyView').hidden = true));
@@ -553,14 +634,12 @@ $('themeBtn').onclick = () => {
   const dark = document.documentElement.classList.toggle('dark');
   localStorage.setItem('et-theme', dark ? 'dark' : 'light');
 };
-// Clicking toolbar buttons shouldn't keep focus (space would re-click them).
-document.querySelectorAll('button').forEach(b => b.addEventListener('mouseup', () => b.blur()));
+// Clicked buttons shouldn't keep focus (space would click them again).
+document.querySelectorAll('main button, header button').forEach(b => b.addEventListener('mouseup', () => b.blur()));
 window.addEventListener('resize', () => S && scrollWords());
 
 // ---------- init ----------
 buildKeyboard();
 buildHands();
-syncToolbar();
+syncControls();
 reset();
-updateCalibStatus();
-if (settings.camera) setCamera(true);
