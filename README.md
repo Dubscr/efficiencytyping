@@ -1,11 +1,65 @@
 # Efficiency Typing
 
-A minimal typing test with a finger guide (standard US QWERTY touch-typing layout) and optional
-camera-based checking that you're pressing each key with the right finger.
+A minimal typing test that teaches proper touch typing. It shows which finger should press each key
+on a standard US QWERTY keyboard and can use your webcam to check whether you actually used that finger.
 
-## Run
+**Live site:** https://dubscr.github.io/efficiencytyping/
 
-The camera only works on `localhost` or https, so serve the folder:
+## Features
+
+- **Typing test.** 15 / 30 / 60 / 120 second tests with optional numbers and punctuation.
+  Shows WPM, accuracy, CPM and raw WPM.
+- **Finger guide.** Keyboard diagram coloured by finger, plus two hand diagrams. The next key and the
+  finger to use are highlighted, including the correct (opposite-hand) Shift for capitals and symbols.
+- **Camera finger check (optional).** Hand tracking tells you on every keypress whether you used the
+  right finger, and the results include a per-finger report: typo rate, how often the right finger was
+  used, and which finger you tend to use instead.
+- **History.** Your last 100 results with personal bests, saved in your browser.
+- Dark mode, and your settings are remembered between visits.
+
+### Keyboard shortcuts
+
+| Key | Action |
+| --- | --- |
+| `tab` | Restart with new words |
+| `esc` | Reset (also cancels calibration) |
+| `ctrl` + `backspace` | Delete the current word |
+
+## Using the camera
+
+1. Click **camera** in the toolbar and allow camera access.
+2. The first time, you'll be asked to **calibrate**: type two short sentences slowly with the correct
+   fingers. From that the app learns where each key is in the camera image, how much delay your camera
+   has, and which hand is which.
+3. Check that the key grid drawn over the video lines up with your real keyboard, then start typing.
+
+Tips:
+
+- The camera has to see your fingertips on the keys. A webcam angled down at the keyboard works best;
+  with a laptop webcam, tilt the screen back. Good lighting helps.
+- If you move the camera or keyboard, click **recalibrate**. Small drift is corrected automatically
+  while you type.
+- When it can't clearly tell which finger was used, it says so instead of guessing.
+
+### How the detection works
+
+[MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker)
+finds 21 points on each hand in every video frame. Calibration fits a perspective mapping
+(a homography) from the camera image to keyboard coordinates, and works out the camera delay and which
+hand is which by trying each option and keeping the one that best matches the keys you typed. On each
+keypress, the fingertip closest to the pressed key at that moment counts as the one that pressed it.
+How sharply each finger dipped is used only to break near-ties.
+
+### Privacy
+
+Video is processed entirely in your browser and is never uploaded. The hand-tracking code and model
+are downloaded from jsDelivr and Google's servers the first time you turn the camera on. Results,
+settings and calibration are stored in your browser's `localStorage`.
+
+## Running locally
+
+There's no build step. The camera only works on `localhost` or HTTPS, so serve the folder rather than
+opening the file directly:
 
 ```
 python3 -m http.server 8000
@@ -13,23 +67,18 @@ python3 -m http.server 8000
 
 then open http://localhost:8000.
 
-## Features
+## Deploying
 
-- 15 / 30 / 60 / 120 second tests, optional numbers and punctuation
-- WPM, accuracy, CPM, raw WPM; results saved in History (stored in your browser)
-- Keyboard diagram coloured by finger, with the next key + finger (and the correct Shift) highlighted
-- Camera mode: hand tracking (MediaPipe, runs locally) detects which finger pressed each key and
-  reports per-finger accuracy. Video never leaves your device.
-- `tab` restart, `esc` reset, dark mode
+The site is plain static files, so any static host works (it must use HTTPS for the camera).
+This repo uses **GitHub Pages**: Settings → Pages → Deploy from a branch → `main` / `(root)`.
+Every push to `main` updates the live site.
 
-## Camera tips
+## Project structure
 
-- **Calibrate.** The first time you turn the camera on, you'll be asked to type two short sentences
-  slowly with the correct fingers. From that the app learns where each key is in the camera image
-  (a perspective mapping), how much delay your camera has, and which hand is which. After that, the
-  finger closest to the pressed key at the moment you press it counts as the one that pressed it.
-  The key grid it learned is drawn over the camera view, so you can see whether it lines up.
-- If you move the camera or the keyboard, click **recalibrate**. Small drift is corrected
-  automatically while you type.
-- The camera has to see your fingertips on the keys. A webcam angled down at the keyboard works best;
-  a laptop webcam usually needs the screen tilted back. Good lighting helps.
+| File | What it does |
+| --- | --- |
+| `index.html` | Page layout |
+| `style.css` | Styles, light/dark themes, finger colours |
+| `layout.js` | QWERTY layout, finger assignments, key positions, word list |
+| `app.js` | Typing test, results, finger guide, history, calibration flow |
+| `camera.js` | Webcam, hand tracking, calibration maths and finger detection |
