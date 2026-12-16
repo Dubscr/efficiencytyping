@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Efficiency Typing</title>
+  <link rel="stylesheet" href="style.css">
+  <script>
+    // Apply saved theme before paint to avoid a flash.
+    if (localStorage.getItem('et-theme') === 'dark') document.documentElement.classList.add('dark');
+  </script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><svg class="logo" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 15h10"/></svg> Efficiency Typing</div>
+    <nav>
+      <button class="link" id="historyBtn">History</button>
+      <button class="link icon" id="themeBtn" title="Toggle dark mode" aria-label="Toggle dark mode">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      </button>
+    </nav>
+  </header>
+
+  <main>
+    <div class="toolbar" id="toolbar">
+      <div class="group" id="durations">
+        <button data-dur="15">15s</button>
+        <button data-dur="30">30s</button>
+        <button data-dur="60">60s</button>
+        <button data-dur="120">120s</button>
+      </div>
+      <span class="sep"></span>
+      <div class="group">
+        <button id="numbersBtn">numbers</button>
+        <button id="punctBtn">punctuation</button>
+      </div>
+      <span class="sep"></span>
+      <div class="group">
+        <button id="keyboardBtn">keyboard</button>
+        <button id="cameraBtn">camera</button>
+      </div>
+      <span class="sep"></span>
+      <button id="resetBtn">Reset</button>
+    </div>
+
+    <section id="testView">
+      <div class="live">
+        <span id="timer"></span>
+        <span id="liveWpm"></span>
+        <span class="focus-hint" id="focusHint">start typing to begin</span>
+      </div>
+      <div class="words-wrap" id="wordsWrap">
+        <div class="words" id="words"></div>
+      </div>
+    </section>
+
+    <section id="resultsView" hidden>
+      <div class="stats">
+        <div><span class="label">wpm</span><span class="big" id="rWpm">0</span></div>
+        <div><span class="label">acc</span><span class="big" id="rAcc">0%</span></div>
+        <div><span class="label">cpm</span><span class="mid" id="rCpm">0</span></div>
+        <div><span class="label">raw</span><span class="mid" id="rRaw">0</span></div>
+        <div><span class="label">fingers</span><span class="mid" id="rFinger">—</span></div>
+      </div>
+      <div class="sub" id="rSub"></div>
+      <div class="best" id="rBest" hidden>new personal best</div>
+
+      <h3>Finger report</h3>
+      <table class="finger-table" id="fingerTable"></table>
+      <p class="note" id="missedKeys"></p>
+      <p class="hint"><kbd>tab</kbd> or <button class="link inline" id="againBtn">click here</button> to try again</p>
+    </section>
+
+    <section id="guide" class="guide">
+      <div class="hands">
+        <div class="hand-col">
+          <svg class="hand" id="handL" viewBox="0 0 200 190" aria-label="Left hand"></svg>
+          <div class="hand-label">left</div>
+        </div>
+        <div class="center-col">
+          <div class="cam" id="camBox" hidden>
+            <video id="video" playsinline muted></video>
+            <canvas id="overlay"></canvas>
+            <div class="cam-msg" id="camMsg">starting camera…</div>
+          </div>
+          <div class="cam-info" id="camInfo" hidden>
+            <div id="camLast">press a key…</div>
+            <div class="muted" id="camAcc"></div>
+            <div class="muted" id="calibStatus"></div>
+            <div class="cam-opts">
+              <button class="link" id="calibBtn" title="Type a short sentence so the app learns where your keyboard is in the camera image">calibrate</button>
+              <button class="link" id="swapBtn" title="Use if the app mixes up your left and right hands">swap hands</button>
+            </div>
+          </div>
+          <div class="next-finger" id="nextFinger"></div>
+        </div>
+        <div class="hand-col">
+          <svg class="hand" id="handR" viewBox="0 0 200 190" aria-label="Right hand"></svg>
+          <div class="hand-label">right</div>
+        </div>
+      </div>
+      <div class="keyboard" id="keyboard"></div>
+      <div class="legend" id="legend"></div>
+    </section>
+
+    <section id="historyView" class="history" hidden>
+      <h3>History <button class="link" id="clearHistory">clear</button></h3>
+      <table id="historyTable"></table>
+    </section>
+  </main>
+
+  <footer>
+    <div class="hint"><kbd>tab</kbd> restart &nbsp;·&nbsp; <kbd>esc</kbd> reset &nbsp;·&nbsp; camera video is processed on your device and never uploaded</div>
+  </footer>
+
+  <script src="layout.js"></script>
+  <script src="camera.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
