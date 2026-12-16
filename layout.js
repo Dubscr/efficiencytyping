@@ -1,27 +1,28 @@
 // Standard US QWERTY layout with touch-typing finger assignments.
 // Finger ids: l/r + p(inky) r(ing) m(iddle) i(ndex) t(humb). 'th' = either thumb.
+// 'ix' = either index finger: the centre keys (5 6 T Y G H B N) can be pressed by either hand.
 
 const FINGERS = ['lp', 'lr', 'lm', 'li', 'lt', 'rt', 'ri', 'rm', 'rr', 'rp'];
 
 const FINGER_NAMES = {
   lp: 'left pinky', lr: 'left ring', lm: 'left middle', li: 'left index', lt: 'left thumb',
   rt: 'right thumb', ri: 'right index', rm: 'right middle', rr: 'right ring', rp: 'right pinky',
-  th: 'either thumb',
+  th: 'either thumb', ix: 'either index',
 };
 
 // [base, shifted, finger] or {id, label, f, w}
 const KEY_ROWS = [
-  [['`', '~', 'lp'], ['1', '!', 'lp'], ['2', '@', 'lr'], ['3', '#', 'lm'], ['4', '$', 'li'], ['5', '%', 'li'],
-   ['6', '^', 'ri'], ['7', '&', 'ri'], ['8', '*', 'rm'], ['9', '(', 'rr'], ['0', ')', 'rp'], ['-', '_', 'rp'],
+  [['`', '~', 'lp'], ['1', '!', 'lp'], ['2', '@', 'lr'], ['3', '#', 'lm'], ['4', '$', 'li'], ['5', '%', 'ix'],
+   ['6', '^', 'ix'], ['7', '&', 'ri'], ['8', '*', 'rm'], ['9', '(', 'rr'], ['0', ')', 'rp'], ['-', '_', 'rp'],
    ['=', '+', 'rp'], { id: 'Backspace', label: 'backspace', f: 'rp', w: 2 }],
   [{ id: 'Tab', label: 'tab', f: 'lp', w: 1.5 }, ['q', 'Q', 'lp'], ['w', 'W', 'lr'], ['e', 'E', 'lm'],
-   ['r', 'R', 'li'], ['t', 'T', 'li'], ['y', 'Y', 'ri'], ['u', 'U', 'ri'], ['i', 'I', 'rm'], ['o', 'O', 'rr'],
+   ['r', 'R', 'li'], ['t', 'T', 'ix'], ['y', 'Y', 'ix'], ['u', 'U', 'ri'], ['i', 'I', 'rm'], ['o', 'O', 'rr'],
    ['p', 'P', 'rp'], ['[', '{', 'rp'], [']', '}', 'rp'], ['\\', '|', 'rp', 1.5]],
   [{ id: 'CapsLock', label: 'caps', f: 'lp', w: 1.75 }, ['a', 'A', 'lp'], ['s', 'S', 'lr'], ['d', 'D', 'lm'],
-   ['f', 'F', 'li'], ['g', 'G', 'li'], ['h', 'H', 'ri'], ['j', 'J', 'ri'], ['k', 'K', 'rm'], ['l', 'L', 'rr'],
+   ['f', 'F', 'li'], ['g', 'G', 'ix'], ['h', 'H', 'ix'], ['j', 'J', 'ri'], ['k', 'K', 'rm'], ['l', 'L', 'rr'],
    [';', ':', 'rp'], ["'", '"', 'rp'], { id: 'Enter', label: 'enter', f: 'rp', w: 2.25 }],
   [{ id: 'ShiftLeft', label: 'shift', f: 'lp', w: 2.25 }, ['z', 'Z', 'lp'], ['x', 'X', 'lr'], ['c', 'C', 'lm'],
-   ['v', 'V', 'li'], ['b', 'B', 'li'], ['n', 'N', 'ri'], ['m', 'M', 'ri'], [',', '<', 'rm'], ['.', '>', 'rr'],
+   ['v', 'V', 'li'], ['b', 'B', 'ix'], ['n', 'N', 'ix'], ['m', 'M', 'ri'], [',', '<', 'rm'], ['.', '>', 'rr'],
    ['/', '?', 'rp'], { id: 'ShiftRight', label: 'shift', f: 'rp', w: 2.75 }],
   [{ spacer: true, w: 3.75 }, { id: 'Space', label: '', f: 'th', w: 6.25 }, { spacer: true, w: 5 }],
 ];
@@ -73,7 +74,8 @@ function keysFor(ch) {
   if (!m) return [];
   const out = [{ id: m.id, f: m.f }];
   if (m.shift) {
-    const leftHand = m.f[0] === 'l';
+    // Centre keys: use the shift opposite the side of the keyboard the key is on.
+    const leftHand = m.f === 'ix' ? '5%tTgGbB'.includes(ch) : m.f[0] === 'l';
     out.push(leftHand ? { id: 'ShiftRight', f: 'rp' } : { id: 'ShiftLeft', f: 'lp' });
   }
   return out;
@@ -82,6 +84,7 @@ function keysFor(ch) {
 function fingerMatches(expected, detected) {
   if (!expected || !detected) return false;
   if (expected === 'th') return detected === 'lt' || detected === 'rt';
+  if (expected === 'ix') return detected === 'li' || detected === 'ri';
   return expected === detected;
 }
 

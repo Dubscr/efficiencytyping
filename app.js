@@ -15,6 +15,8 @@ let S; // test state
 function escapeHtml(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 const keyLabel = (ch) => ch === ' ' ? 'space' : ch === 'Backspace' ? 'backspace' : ch;
 const fingerPill = (f) => `<span class="pill f-${f === 'th' ? 'lt' : f}">${FINGER_NAMES[f]}</span>`;
+// Fingers that light up on the hand diagrams for a finger id.
+const handFingers = (f) => f === 'th' ? ['lt', 'rt'] : f === 'ix' ? ['li', 'ri'] : [f];
 
 // ---------- word generation ----------
 function rand(n) { return Math.floor(Math.random() * n); }
@@ -135,7 +137,7 @@ function endTest() {
 function renderFingerReport() {
   const camOn = S.camChecks.length > 0;
   let html = `<tr><th>finger</th><th>keys</th><th>typo rate</th>${camOn ? '<th>right finger</th><th>usually used instead</th>' : ''}</tr>`;
-  for (const f of ['lp', 'lr', 'lm', 'li', 'th', 'ri', 'rm', 'rr', 'rp']) {
+  for (const f of ['lp', 'lr', 'lm', 'li', 'ix', 'th', 'ri', 'rm', 'rr', 'rp']) {
     const fs = S.fingerStats[f] || { total: 0, miss: 0 };
     const checks = S.camChecks.filter(c => c.expected === f && c.status === 'ok');
     if (!fs.total && !checks.length) continue;
@@ -150,7 +152,7 @@ function renderFingerReport() {
       camCells = `<td class="${pct !== null && pct < 70 ? 'bad' : ''}">${pct === null ? '—' : pct + '%'}</td>
         <td class="muted">${top ? FINGER_NAMES[top[0]] : ''}</td>`;
     }
-    html += `<tr><td><span class="chip" style="background:var(--f-${f === 'th' ? 'lt' : f})"></span>${FINGER_NAMES[f]}</td>
+    html += `<tr><td><span class="chip f-${f === 'th' ? 'lt' : f}"></span>${FINGER_NAMES[f]}</td>
       <td>${fs.total}</td><td class="${fs.total && fs.miss / fs.total > 0.1 ? 'bad' : ''}">${typo}</td>${camCells}</tr>`;
   }
   $('fingerTable').innerHTML = html;
@@ -521,8 +523,8 @@ function buildKeyboard() {
     kb.appendChild(r);
   });
 
-  const legend = [['lp', 'pinkies'], ['lr', 'ring'], ['lm', 'middle'], ['li', 'left index'], ['ri', 'right index'], ['lt', 'thumbs']];
-  $('legend').innerHTML = legend.map(([f, n]) => `<span><i class="chip" style="background:var(--f-${f})"></i>${n}</span>`).join('');
+  const legend = [['lp', 'pinkies'], ['lr', 'ring'], ['lm', 'middle'], ['li', 'left index'], ['ix', 'either index'], ['ri', 'right index'], ['lt', 'thumbs']];
+  $('legend').innerHTML = legend.map(([f, n]) => `<span><i class="chip f-${f}"></i>${n}</span>`).join('');
 }
 
 function buildHands() {
@@ -556,7 +558,7 @@ function setExpectedFinger(info) {
   info.keys.forEach(k => {
     const el = $('key-' + k.id);
     if (el) el.classList.add('next');
-    const fs = k.f === 'th' ? ['lt', 'rt'] : [k.f];
+    const fs = handFingers(k.f);
     fs.forEach(f => document.querySelectorAll(`.finger[data-f="${f}"]`).forEach(x => x.classList.add('next')));
   });
   let html = `<kbd>${escapeHtml(info.label)}</kbd> ${fingerPill(info.keys[0].f)}`;

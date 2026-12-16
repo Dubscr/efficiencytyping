@@ -11,6 +11,7 @@ on a standard US QWERTY keyboard and can use your webcam to check whether you ac
   Shows WPM, accuracy, CPM and raw WPM.
 - **Finger guide.** Keyboard diagram coloured by finger, plus two hand diagrams. The next key and the
   finger to use are highlighted, including the correct (opposite-hand) Shift for capitals and symbols.
+  The centre keys (`5 6 T Y G H B N`) count as correct with either index finger.
 - **Camera finger check (optional).** Hand tracking tells you on every keypress whether you used the
   right finger, and the results include a per-finger report: typo rate, how often the right finger was
   used, and which finger you tend to use instead.

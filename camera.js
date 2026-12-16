@@ -364,7 +364,7 @@ const Cam = {
   calibSample(ch, keyT) {
     if (!this.ready || !this.calibSamples || ch === ' ') return;
     const id = keyIdFor(ch), g = KEY_GEOM[id], f = fingerFor(ch);
-    if (!g || !f || f === 'th' || g.w > 1.5) return;
+    if (!g || !f || f === 'th' || f === 'ix' || g.w > 1.5) return; // skip keys with no single correct finger
     const list = this.calibSamples;
     setTimeout(() => {
       const idxs = this.win(keyT, -60, 320, 0); // raw frame time; camera delay is solved later

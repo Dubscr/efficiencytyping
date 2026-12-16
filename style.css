@@ -171,7 +171,15 @@ td.pb { color: var(--accent); font-weight: 700; }
 .next-finger kbd { font-size: 14px; }
 
 .f-lp { --fc: var(--f-lp); } .f-lr { --fc: var(--f-lr); } .f-lm { --fc: var(--f-lm); } .f-li { --fc: var(--f-li); } .f-lt { --fc: var(--f-lt); }
-.f-rp { --fc: var(--f-rp); } .f-rr { --fc: var(--f-rr); } .f-rm { --fc: var(--f-rm); } .f-ri { --fc: var(--f-ri); } .f-rt { --fc: var(--f-rt); }
+.f-rp { --fc: var(--f-rp); } .f-ix { --fc: var(--f-li); }
+/* Centre keys work with either index finger: show both colours. */
+.chip { background: var(--fc); }
+.chip.f-ix, .pill.f-ix { background: linear-gradient(135deg, var(--f-li) 50%, var(--f-ri) 50%); }
+.pill.f-ix { color: #11141b; }
+.key.f-ix { background: linear-gradient(135deg, color-mix(in srgb, var(--f-li) var(--key-mix), var(--surface)) 50%,
+  color-mix(in srgb, var(--f-ri) var(--key-mix), var(--surface)) 50%);
+  border-color: color-mix(in srgb, var(--f-ri) 45%, var(--surface)); }
+.key.next.f-ix { background: linear-gradient(135deg, var(--f-li) 50%, var(--f-ri) 50%); border-color: var(--text); } .f-rr { --fc: var(--f-rr); } .f-rm { --fc: var(--f-rm); } .f-ri { --fc: var(--f-ri); } .f-rt { --fc: var(--f-rt); }
 
 .keyboard { --u: min(46px, 5.2vw); --gap: 5px; margin-top: 12px; display: flex; flex-direction: column; gap: var(--gap); }
 .guide-row.with-cam .keyboard { --u: min(40px, 3.6vw); }
