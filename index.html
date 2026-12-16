@@ -6,100 +6,72 @@
   <title>Efficiency Typing</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@400;500;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@400;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <script>
-    // Apply saved theme before paint to avoid a flash.
     if (localStorage.getItem('et-theme') === 'dark') document.documentElement.classList.add('dark');
   </script>
 </head>
 <body>
   <header class="top">
-    <div class="brand">
-      <span class="logo" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 14V7.5a1.5 1.5 0 0 1 3 0V12M10 11V5.5a1.5 1.5 0 0 1 3 0V11M13 11V6.5a1.5 1.5 0 0 1 3 0V12M16 12V9.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-2.7L4.6 15a1.5 1.5 0 0 1 2.4-1.8L7 14"/></svg>
-      </span>
-      <span>efficiency<b>typing</b></span>
-    </div>
+    <span class="brand">efficiency typing</span>
     <nav>
-      <button class="nav-btn" id="historyBtn">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>
-        History
-      </button>
-      <button class="nav-btn icon" id="themeBtn" title="Toggle dark mode" aria-label="Toggle dark mode">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
-      </button>
+      <button class="link" id="historyBtn">history</button>
+      <button class="link" id="themeBtn">dark</button>
     </nav>
   </header>
 
   <main>
-    <!-- settings -->
     <div class="controls">
-      <div class="control-group">
-        <span class="control-label">time</span>
-        <div class="segmented" id="durations">
-          <button data-dur="15">15s</button>
-          <button data-dur="30">30s</button>
-          <button data-dur="60">60s</button>
-          <button data-dur="120">120s</button>
-        </div>
-      </div>
-      <div class="control-group">
-        <span class="control-label">include</span>
-        <button class="chip-toggle" id="numbersBtn"><span class="tick"></span>numbers</button>
-        <button class="chip-toggle" id="punctBtn"><span class="tick"></span>punctuation</button>
-      </div>
-      <div class="control-group right">
-        <button class="chip-toggle" id="keyboardBtn"><span class="tick"></span>finger guide</button>
-        <button class="btn-camera" id="cameraBtn">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
-          <span id="cameraLabel">check my fingers</span>
-        </button>
-        <button class="icon-btn" id="resetBtn" title="Restart (tab)" aria-label="Restart">
-          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
-        </button>
-      </div>
+      <span class="group" id="durations">
+        <button data-dur="15">15</button>
+        <button data-dur="30">30</button>
+        <button data-dur="60">60</button>
+        <button data-dur="120">120</button>
+        <span class="unit">sec</span>
+      </span>
+      <span class="group">
+        <button id="numbersBtn">numbers</button>
+        <button id="punctBtn">punctuation</button>
+      </span>
+      <span class="group">
+        <button id="keyboardBtn">guide</button>
+        <button id="cameraBtn"><span id="cameraLabel">camera</span></button>
+      </span>
+      <span class="group">
+        <button id="resetBtn" title="Restart (tab)">restart</button>
+      </span>
     </div>
 
-    <!-- typing card -->
-    <section class="card test-card" id="testView">
-      <div class="card-top">
-        <div class="timer"><span id="timer">60</span><small>s</small></div>
-        <div class="live" id="live">
-          <span><b id="liveWpm">0</b> wpm</span>
-          <span><b id="liveAcc">100</b>% acc</span>
-        </div>
+    <section id="testView" class="test">
+      <div class="status">
+        <span class="timer" id="timer">60</span>
+        <span class="live"><span id="liveWpm">0</span> wpm &nbsp; <span id="liveAcc">100</span>%</span>
       </div>
       <div class="words-wrap" id="wordsWrap">
         <div class="words" id="words"></div>
       </div>
-      <div class="start-hint" id="focusHint">start typing: the timer begins on your first key</div>
-      <div class="progress"><div class="bar" id="progress"></div></div>
+      <p class="hint" id="focusHint">start typing to begin</p>
     </section>
 
-    <!-- results card -->
-    <section class="card results-card" id="resultsView" hidden>
-      <div class="stat-grid">
-        <div class="stat main"><span class="label">words per minute</span><span class="value" id="rWpm">0</span>
-          <span class="best" id="rBest" hidden>★ new personal best</span></div>
-        <div class="stat"><span class="label">accuracy</span><span class="value" id="rAcc">0%</span></div>
-        <div class="stat"><span class="label">right finger</span><span class="value" id="rFinger">—</span></div>
-        <div class="stat small"><span class="label">chars / min</span><span class="value" id="rCpm">0</span></div>
-        <div class="stat small"><span class="label">raw wpm</span><span class="value" id="rRaw">0</span></div>
+    <section id="resultsView" class="results" hidden>
+      <div class="stats">
+        <div class="stat main"><span class="value" id="rWpm">0</span><span class="label">wpm</span></div>
+        <div class="stat"><span class="value" id="rAcc">0%</span><span class="label">accuracy</span></div>
+        <div class="stat"><span class="value" id="rFinger">—</span><span class="label">right finger</span></div>
+        <div class="stat"><span class="value" id="rCpm">0</span><span class="label">chars/min</span></div>
+        <div class="stat"><span class="value" id="rRaw">0</span><span class="label">raw wpm</span></div>
       </div>
-      <div class="sub" id="rSub"></div>
+      <p class="sub"><span id="rSub"></span> <span class="best" id="rBest" hidden>· new personal best</span></p>
 
-      <h3>Finger report</h3>
-      <div class="table-wrap"><table class="finger-table" id="fingerTable"></table></div>
+      <h3>by finger</h3>
+      <div class="table-wrap"><table id="fingerTable"></table></div>
       <p class="note" id="missedKeys"></p>
-      <div class="result-actions">
-        <button class="btn primary" id="againBtn">Try again <kbd>tab</kbd></button>
-      </div>
+      <p><button class="link strong" id="againBtn">try again</button> <span class="muted">(or press tab)</span></p>
     </section>
 
-    <!-- finger guide + camera panel -->
     <section class="guide-row" id="guideRow">
-      <div class="card guide" id="guide">
+      <div class="guide" id="guide">
         <div class="hands">
           <svg class="hand" id="handL" viewBox="0 0 200 190" aria-label="Left hand"></svg>
           <div class="next-finger" id="nextFinger"></div>
@@ -109,45 +81,36 @@
         <div class="legend" id="legend"></div>
       </div>
 
-      <aside class="card cam-panel" id="camPanel" hidden>
+      <aside class="cam-panel" id="camPanel" hidden>
         <div class="cam-slot" id="panelSlot"></div>
         <div class="cam-feedback" id="camLast">press a key…</div>
         <div class="cam-acc" id="camAcc"></div>
         <div class="cam-actions">
-          <button class="btn small" id="recalBtn">Recalibrate</button>
-          <button class="btn small ghost" id="camOffBtn">Turn off</button>
+          <button class="link" id="recalBtn">recalibrate</button>
+          <button class="link" id="camOffBtn">turn off</button>
         </div>
       </aside>
     </section>
 
-    <section class="card history" id="historyView" hidden>
-      <div class="history-head">
-        <h3>History</h3>
-        <button class="btn small ghost" id="clearHistory">Clear</button>
-      </div>
+    <section class="history" id="historyView" hidden>
+      <h3>history <button class="link small" id="clearHistory">clear</button></h3>
       <div class="table-wrap"><table id="historyTable"></table></div>
     </section>
   </main>
 
   <footer>
-    <span><kbd>tab</kbd> restart</span>
-    <span><kbd>esc</kbd> reset</span>
-    <span><kbd>ctrl</kbd> + <kbd>⌫</kbd> delete word</span>
-    <span class="muted">camera video stays on your device</span>
+    tab restart · esc reset · ctrl+backspace delete word · camera video never leaves your computer
   </footer>
 
-  <!-- camera setup + calibration -->
   <dialog class="modal" id="calibModal">
     <div class="modal-head">
-      <h2>Set up finger checking</h2>
+      <h2>Camera setup</h2>
       <ol class="steps" id="steps">
-        <li data-step="1"><span>1</span>Position</li>
-        <li data-step="2"><span>2</span>Calibrate</li>
-        <li data-step="3"><span>3</span>Check</li>
+        <li data-step="1">position</li>
+        <li data-step="2">calibrate</li>
+        <li data-step="3">check</li>
       </ol>
-      <button class="icon-btn" id="modalClose" aria-label="Close">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
-      </button>
+      <button class="link" id="modalClose">close</button>
     </div>
 
     <div class="modal-body">
@@ -160,38 +123,34 @@
       </div>
 
       <div class="modal-side">
-        <!-- step 1 -->
         <div class="step" data-step="1">
-          <p>The camera watches your hands to see which finger presses each key. First it needs to learn where your keyboard is.</p>
+          <p>The camera watches your hands to see which finger presses each key. First it needs to learn where your keyboard is in the picture.</p>
           <ul class="checklist">
-            <li id="chkHands"><span class="dot"></span><span id="chkHandsText">Both hands visible on the keyboard</span></li>
-            <li><span class="dot static"></span>Camera angled down at the keys, if you can</li>
-            <li><span class="dot static"></span>Good lighting, no bright window behind you</li>
+            <li id="chkHands"><span id="chkHandsText">both hands visible on the keyboard</span></li>
+            <li>camera pointed down at the keys if possible (on a laptop, tilt the screen back)</li>
+            <li>decent lighting, no bright window behind you</li>
           </ul>
-          <p class="muted small-text">Laptop webcam? Tilt the screen back until your fingertips are in the picture.</p>
           <div class="modal-actions">
-            <button class="btn ghost" id="useSavedBtn" hidden>Use saved calibration</button>
-            <button class="btn primary" id="startCalBtn" disabled>Start calibration</button>
+            <button class="btn" id="useSavedBtn" hidden>use saved calibration</button>
+            <button class="btn primary" id="startCalBtn" disabled>start calibration</button>
           </div>
         </div>
 
-        <!-- step 2 -->
         <div class="step" data-step="2" hidden>
-          <p>Type this <b>slowly</b>, using the correct finger for every key. Keep your hands in view.</p>
+          <p>Type this slowly, using the correct finger for each key.</p>
           <div class="calib-text" id="calibText"></div>
           <div class="calib-hint" id="calibHint"></div>
           <div class="modal-actions">
-            <button class="btn ghost" id="calBackBtn">Back</button>
+            <button class="btn" id="calBackBtn">back</button>
           </div>
         </div>
 
-        <!-- step 3 -->
         <div class="step" data-step="3" hidden>
           <div class="calib-result" id="calibResult"></div>
-          <p class="muted small-text" id="calibResultHelp">The outlines on the video show where the app thinks each key is. They should sit on your real keys. If they don't, redo it.</p>
+          <p class="muted" id="calibResultHelp">The outlines on the video show where it thinks each key is. They should line up with your real keys; if not, redo it.</p>
           <div class="modal-actions">
-            <button class="btn ghost" id="redoBtn">Redo</button>
-            <button class="btn primary" id="doneBtn">Start typing</button>
+            <button class="btn" id="redoBtn">redo</button>
+            <button class="btn primary" id="doneBtn">start typing</button>
           </div>
         </div>
       </div>

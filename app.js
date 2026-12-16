@@ -61,7 +61,6 @@ function reset() {
   $('timer').textContent = settings.dur;
   $('liveWpm').textContent = '0';
   $('liveAcc').textContent = '100';
-  $('progress').style.width = '0';
   renderWords();
   updateGuide();
   updateCamInfo();
@@ -78,7 +77,6 @@ function tick() {
   const elapsed = (performance.now() - S.startTime) / 1000;
   const left = Math.max(0, settings.dur - elapsed);
   $('timer').textContent = Math.ceil(left);
-  $('progress').style.width = Math.min(100, (elapsed / settings.dur) * 100) + '%';
   if (elapsed > 1) {
     const st = calcStats(elapsed);
     $('liveWpm').textContent = Math.round(st.wpm);
@@ -160,7 +158,7 @@ function renderFingerReport() {
   $('missedKeys').innerHTML = missed.length
     ? 'Most missed keys: ' + missed.map(([k, n]) => `<kbd>${escapeHtml(keyLabel(k))}</kbd> ×${n}`).join('&nbsp; ')
     : 'No missed keys. Nice.';
-  if (!camOn) $('missedKeys').innerHTML += '<br><span class="muted">Turn on <b>check my fingers</b> to see whether you use the right finger for each key.</span>';
+  if (!camOn) $('missedKeys').innerHTML += '<br><span class="muted">Turn on the <b>camera</b> to see whether you use the right finger for each key.</span>';
 }
 
 // ---------- rendering words ----------
@@ -175,9 +173,33 @@ function renderWords() {
   });
   S.shift = 0;
   box.style.transform = 'translateY(0)';
+  box.appendChild(caret);
+  requestAnimationFrame(placeCaret);
 }
 
-function wordEl(i) { return $('words').children[i]; }
+function wordEl(i) { return $('words').querySelectorAll('.word')[i]; }
+
+// One caret element that slides between letters (sits in the gap, never on top of a glyph).
+const caret = document.createElement('div');
+caret.className = 'caret idle';
+let caretIdleTimer = 0;
+function placeCaret() {
+  const box = $('words');
+  if (caret.parentNode !== box) box.appendChild(caret);
+  const el = wordEl(S.idx);
+  if (!el) return;
+  const cur = el.querySelector('.cur');
+  const spans = el.querySelectorAll('span');
+  let x, ref;
+  if (cur) { ref = cur; x = cur.offsetLeft; }
+  else { ref = spans[spans.length - 1]; x = ref.offsetLeft + ref.offsetWidth; }
+  caret.style.left = (x - 1) + 'px';
+  caret.style.top = (ref.offsetTop + (ref.offsetHeight - caret.offsetHeight) / 2) + 'px';
+  // Solid while typing, blinking when idle.
+  caret.classList.remove('idle');
+  clearTimeout(caretIdleTimer);
+  caretIdleTimer = setTimeout(() => caret.classList.add('idle'), 600);
+}
 
 function updateWord(i, el = wordEl(i)) {
   if (!el) return;
@@ -201,6 +223,7 @@ function scrollWords() {
   // Keep the current line second from the top, so one finished line stays visible above it.
   const shift = Math.max(0, el.offsetTop - el.offsetHeight);
   $('words').style.transform = `translateY(${-shift}px)`;
+  placeCaret();
 }
 
 function ensureWords() {
@@ -446,8 +469,8 @@ function finishCalibrationStep() {
   const box = $('calibResult');
   box.className = 'calib-result ' + (r.ok ? 'ok' : 'fail');
   box.innerHTML = r.ok
-    ? `<span class="badge">✓</span><div>Calibrated<small>${escapeHtml(r.msg.replace(/^calibrated\s*/, ''))}</small></div>`
-    : `<span class="badge">!</span><div>Didn't work<small>${escapeHtml(r.msg.replace(/^calibration failed\s*—\s*/, ''))}</small></div>`;
+    ? `<strong>Calibrated.</strong><small>${escapeHtml(r.msg.replace(/^calibrated\s*/, ''))}</small>`
+    : `<strong>That didn't work.</strong><small>${escapeHtml(r.msg.replace(/^calibration failed\s*—\s*/, ''))}</small>`;
   $('calibResultHelp').hidden = !r.ok;
   $('doneBtn').disabled = !r.ok;
   if (r.ok) setup.done = true;
@@ -463,7 +486,7 @@ function finishSetup() {
 function setCameraUi(on) {
   cameraOn = on;
   $('cameraBtn').classList.toggle('active', on);
-  $('cameraLabel').textContent = on ? 'checking fingers' : 'check my fingers';
+  $('cameraLabel').textContent = on ? 'camera on' : 'camera';
   $('camPanel').hidden = !on;
   $('guideRow').classList.toggle('with-cam', on);
   if (on) moveCam('panelSlot');
@@ -561,8 +584,8 @@ function setExpectedFinger(info) {
     const fs = handFingers(k.f);
     fs.forEach(f => document.querySelectorAll(`.finger[data-f="${f}"]`).forEach(x => x.classList.add('next')));
   });
-  let html = `<kbd>${escapeHtml(info.label)}</kbd> ${fingerPill(info.keys[0].f)}`;
-  if (info.keys[1]) html += ` <span class="muted">+ shift with</span> ${fingerPill(info.keys[1].f)}`;
+  let html = `next <kbd>${escapeHtml(info.label)}</kbd> with ${fingerPill(info.keys[0].f)}`;
+  if (info.keys[1]) html += `<br><span class="muted">shift with</span> ${fingerPill(info.keys[1].f)}`;
   $('nextFinger').innerHTML = html;
 }
 
@@ -635,10 +658,14 @@ $('clearHistory').onclick = () => { if (confirm('Clear all saved results?')) { s
 $('themeBtn').onclick = () => {
   const dark = document.documentElement.classList.toggle('dark');
   localStorage.setItem('et-theme', dark ? 'dark' : 'light');
+  syncThemeLabel();
 };
+function syncThemeLabel() { $('themeBtn').textContent = document.documentElement.classList.contains('dark') ? 'light' : 'dark'; }
+syncThemeLabel();
 // Clicked buttons shouldn't keep focus (space would click them again).
 document.querySelectorAll('main button, header button').forEach(b => b.addEventListener('mouseup', () => b.blur()));
 window.addEventListener('resize', () => S && scrollWords());
+document.fonts && document.fonts.ready.then(() => S && scrollWords()); // re-measure once the web font loads
 
 // ---------- init ----------
 buildKeyboard();
